@@ -3,13 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapa Real de Parroquias de Cuenca — Análisis de Terrenos</title>
+  <title>Mapa y Análisis Estadístico de Terrenos — Cuenca &amp; Azuay</title>
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- osmtogeojson: convierte límites reales de OpenStreetMap a polígonos GeoJSON -->
+  <!-- osmtogeojson -->
   <script src="https://unpkg.com/osmtogeojson@3.0.0-beta.5/osmtogeojson.js"></script>
-  <!-- SheetJS: para cargar un Excel actualizado opcionalmente -->
+  <!-- Chart.js para gráficas 2D -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Plotly.js para la Superficie 3D interactiva de la Función de Costo -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <!-- SheetJS para cargar un Excel actualizado opcionalmente -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <style>
@@ -23,6 +27,9 @@
       --accent: #10b981;
       --accent-hover: #059669;
       --blue: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -48,11 +55,11 @@
     }
 
     header h1 {
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -60,9 +67,37 @@
       background: rgba(16, 185, 129, 0.15);
       color: var(--accent);
       border: 1px solid rgba(16, 185, 129, 0.35);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       padding: 3px 9px;
       border-radius: 999px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #052e16;
     }
 
     .header-actions {
@@ -76,9 +111,9 @@
       background: var(--panel-light);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 8px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       cursor: pointer;
       transition: 0.2s;
       display: inline-flex;
@@ -92,7 +127,7 @@
 
     .layout {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: 310px 1fr;
       flex: 1;
     }
 
@@ -107,7 +142,7 @@
     }
 
     .section-title {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
@@ -123,7 +158,7 @@
     }
 
     .filter-group label {
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       color: var(--text);
       display: flex;
       justify-content: space-between;
@@ -139,7 +174,7 @@
       border: 1px solid var(--border);
       padding: 7px 9px;
       border-radius: 8px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
     }
 
     input[type="range"] { accent-color: var(--accent); cursor: pointer; }
@@ -150,7 +185,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       color: #cbd5e1;
       cursor: pointer;
       margin-top: 4px;
@@ -161,7 +196,7 @@
       border: 1px solid rgba(56, 189, 248, 0.25);
       border-radius: 10px;
       padding: 11px;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       line-height: 1.45;
       color: #cbd5e1;
     }
@@ -177,6 +212,9 @@
       overflow-y: auto;
     }
 
+    .view-panel { display: none; flex-direction: column; gap: 14px; }
+    .view-panel.active { display: flex; }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
@@ -190,9 +228,9 @@
       padding: 12px 14px;
     }
 
-    .kpi-card .label { font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi-card .value { font-size: 1.3rem; font-weight: 700; }
-    .kpi-card .sub { font-size: 0.74rem; color: var(--accent); margin-top: 3px; }
+    .kpi-card .label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi-card .value { font-size: 1.25rem; font-weight: 700; }
+    .kpi-card .sub { font-size: 0.73rem; color: var(--accent); margin-top: 3px; }
 
     .map-controls-bar {
       display: flex;
@@ -222,7 +260,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
-      height: 540px;
+      height: 520px;
       width: 100%;
     }
 
@@ -231,7 +269,7 @@
     #mapLoader {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.85);
       backdrop-filter: blur(4px);
       z-index: 900;
       display: flex;
@@ -280,6 +318,100 @@
       white-space: nowrap;
     }
 
+    /* PANEL INTERACTIVO DE THETA 0 Y THETA 1 */
+    .theta-control-panel {
+      background: var(--panel);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .theta-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theta-sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      align-items: center;
+    }
+
+    .theta-slider-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .theta-slider-box label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 600;
+    }
+
+    .theta-slider-box small {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .cost-readout-box {
+      background: rgba(16, 185, 129, 0.09);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .charts-grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .chart-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chart-card h3 {
+      font-size: 0.92rem;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chart-card p.chart-desc {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .chart-canvas-box {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+
     .parish-detail {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -296,7 +428,7 @@
       margin-bottom: 10px;
     }
 
-    .parish-header h2 { font-size: 1rem; }
+    .parish-header h2 { font-size: 0.98rem; }
 
     .table-container {
       overflow-x: auto;
@@ -305,13 +437,13 @@
       border: 1px solid var(--border);
     }
 
-    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     thead { position: sticky; top: 0; background: var(--panel-light); z-index: 2; }
     th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
     tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
 
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.73rem; font-weight: 600; }
     .pill-yes { background: rgba(16, 185, 129, 0.18); color: #34d399; }
     .pill-no { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
     .pill-urb { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
@@ -330,6 +462,10 @@
       box-shadow: 0 8px 20px rgba(0,0,0,0.4);
     }
 
+    @media (max-width: 1024px) {
+      .charts-grid-2x2 { grid-template-columns: 1fr; }
+    }
+
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
       aside { border-right: none; border-bottom: 1px solid var(--border); }
@@ -341,17 +477,20 @@
 
   <header>
     <h1>
-      Mapa Real de Parroquias — Cuenca &amp; Santa Isabel
+      Terrenos Cuenca &amp; Azuay
       <span class="badge" id="datasetCount">195 terrenos</span>
-      <span class="badge" id="geoStatus" style="color:#38bdf8; border-color:rgba(56,189,248,0.4); background:rgba(56,189,248,0.12);">Cargando límites OSM...</span>
+      <span class="badge" id="geoStatus" style="color:#38bdf8; border-color:rgba(56,189,248,0.4); background:rgba(56,189,248,0.12);">Cargando mapa...</span>
     </h1>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="viewMap">1. Mapa Interactivo</button>
+      <button class="tab-btn" data-tab="viewStats">2. Estadísticas y Gráficas</button>
+      <button class="tab-btn" data-tab="viewBivariate">3. Relación Precio vs. Metraje (4 Gráficas)</button>
+    </nav>
+
     <div class="header-actions">
-      <button class="btn" id="reloadGeoBtn" title="Volver a descargar límites desde OpenStreetMap">Recargar mapa real</button>
-      <label class="btn" for="geojsonInput" title="Opcional: carga un archivo .geojson oficial del Municipio o INEC">
-        Cargar GeoJSON
-      </label>
-      <input type="file" id="geojsonInput" accept=".geojson,.json" style="display:none;" />
-      <label class="btn btn-primary" for="excelInput" title="Opcional: carga un Excel actualizado">
+      <button class="btn" id="reloadGeoBtn" title="Volver a descargar límites desde OpenStreetMap">Recargar mapa</button>
+      <label class="btn btn-primary" for="excelInput" title="Cargar un Excel actualizado">
         Cargar Excel (.xlsx)
       </label>
       <input type="file" id="excelInput" accept=".xlsx,.xls" style="display:none;" />
@@ -359,10 +498,9 @@
   </header>
 
   <div class="layout">
-    <!-- PANEL LATERAL -->
     <aside>
       <div>
-        <div class="section-title">Parámetros para comprar terreno</div>
+        <div class="section-title">Parámetros y filtros globales</div>
 
         <div class="filter-group">
           <label for="parroquiaFilter">Parroquia / Zona</label>
@@ -455,7 +593,6 @@
       </div>
     </aside>
 
-    <!-- ÁREA PRINCIPAL -->
     <main>
       <div class="kpi-grid">
         <div class="kpi-card">
@@ -480,73 +617,226 @@
         </div>
       </div>
 
-      <!-- CONTROLES DEL MAPA -->
-      <div class="map-controls-bar">
-        <div class="map-controls-group">
-          <button class="btn" id="viewCuencaAll">Todo Cuenca</button>
-          <button class="btn" id="viewCuencaUrban">Zona Urbana</button>
-          <button class="btn" id="viewWithSantaIsabel">Cuenca + Santa Isabel</button>
-        </div>
-        <div class="map-controls-group">
-          <label for="basemapSelect">Fondo:</label>
-          <select id="basemapSelect">
-            <option value="osm">OpenStreetMap (Calles)</option>
-            <option value="dark">Oscuro (CartoDB)</option>
-            <option value="sat">Satélite (Esri)</option>
-          </select>
-
-          <label for="colorMetric">Colorear por:</label>
-          <select id="colorMetric">
-            <option value="avgM2">Precio promedio / m² ($)</option>
-            <option value="medValor">Precio total mediano ($)</option>
-            <option value="pctServicios">% Servicios Básicos</option>
-            <option value="pctAlcant">% Alcantarillado</option>
-            <option value="pctPlano">% Terreno Plano</option>
-            <option value="count">Cantidad de terrenos</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- MAPA -->
-      <div class="map-wrapper">
-        <div id="mapLoader">
-          <div class="spinner"></div>
-          <div id="loaderText" style="font-size:0.9rem; font-weight:600;">
-            Descargando límites reales de las parroquias de Cuenca desde OpenStreetMap...
+      <!-- =================================================================== -->
+      <!-- VENTANA 1: MAPA INTERACTIVO POR PARROQUIAS                          -->
+      <!-- =================================================================== -->
+      <section id="viewMap" class="view-panel active">
+        <div class="map-controls-bar">
+          <div class="map-controls-group">
+            <button class="btn" id="viewCuencaAll">Todo Cuenca</button>
+            <button class="btn" id="viewCuencaUrban">Zona Urbana</button>
+            <button class="btn" id="viewWithSantaIsabel">Cuenca + Santa Isabel</button>
           </div>
-          <div style="font-size:0.78rem; color:var(--muted); max-width:420px;">
-            Esto ocurre solo la primera vez (5–10 seg). Luego queda guardado en caché para abrir al instante.
+          <div class="map-controls-group">
+            <label for="basemapSelect">Fondo:</label>
+            <select id="basemapSelect">
+              <option value="sat" selected>Satélite (Esri)</option>
+              <option value="dark">Oscuro (CartoDB)</option>
+              <option value="osm">OpenStreetMap (Calles)</option>
+            </select>
+
+            <label for="colorMetric">Colorear por:</label>
+            <select id="colorMetric">
+              <option value="avgM2">Precio promedio / m² ($)</option>
+              <option value="medValor">Precio total mediano ($)</option>
+              <option value="pctServicios">% Servicios Básicos</option>
+              <option value="pctAlcant">% Alcantarillado</option>
+              <option value="pctPlano">% Terreno Plano</option>
+              <option value="count">Cantidad de terrenos</option>
+            </select>
           </div>
         </div>
-        <div id="map"></div>
-      </div>
 
-      <!-- TABLA -->
-      <div class="parish-detail">
-        <div class="parish-header">
-          <h2 id="tableTitle">Listado de terrenos disponibles</h2>
-          <span style="font-size:0.78rem; color:var(--muted);">Haz clic en cualquier parroquia del mapa para filtrarla</span>
+        <div class="map-wrapper">
+          <div id="mapLoader">
+            <div class="spinner"></div>
+            <div id="loaderText" style="font-size:0.9rem; font-weight:600;">
+              Descargando límites reales de las parroquias de Cuenca...
+            </div>
+          </div>
+          <div id="map"></div>
         </div>
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Parroquia</th>
-                <th>Precio ($)</th>
-                <th>Metraje (m²)</th>
-                <th>$/m²</th>
-                <th>Zona</th>
-                <th>Servicios</th>
-                <th>Alcant.</th>
-                <th>Topografía</th>
-                <th>Índice Compra</th>
-              </tr>
-            </thead>
-            <tbody id="lotsTableBody"></tbody>
-          </table>
+
+        <div class="parish-detail">
+          <div class="parish-header">
+            <h2 id="tableTitle">Listado de terrenos disponibles</h2>
+            <span style="font-size:0.78rem; color:var(--muted);">Haz clic en cualquier parroquia del mapa para filtrarla</span>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Parroquia</th>
+                  <th>Precio ($)</th>
+                  <th>Metraje (m²)</th>
+                  <th>$/m²</th>
+                  <th>Zona</th>
+                  <th>Servicios</th>
+                  <th>Alcant.</th>
+                  <th>Topografía</th>
+                  <th>Índice Compra</th>
+                </tr>
+              </thead>
+              <tbody id="lotsTableBody"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VENTANA 2: DATOS ESTADÍSTICOS Y GRÁFICAS GENERALES                  -->
+      <!-- =================================================================== -->
+      <section id="viewStats" class="view-panel">
+        <div class="charts-grid-2x2">
+          <div class="chart-card">
+            <h3>1. Precio por m² (Promedio vs. Mediana por Parroquia)</h3>
+            <p class="chart-desc">Compara el costo unitario promedio y mediano ($/m²) en cada parroquia filtrada.</p>
+            <div class="chart-canvas-box"><canvas id="chartPriceM2"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>2. Oferta de Terrenos por Parroquia</h3>
+            <p class="chart-desc">Cantidad de lotes disponibles y precio total promedio por sector.</p>
+            <div class="chart-canvas-box"><canvas id="chartParishCount"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>3. Infraestructura y Topografía (% de cumplimiento)</h3>
+            <p class="chart-desc">Porcentaje de terrenos con Servicios Básicos, Alcantarillado y Topografía Plana.</p>
+            <div class="chart-canvas-box"><canvas id="chartInfra"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>4. Distribución por Zona (Urbano vs. Rural)</h3>
+            <p class="chart-desc">Proporción de terrenos según clasificación urbana o rural.</p>
+            <div class="chart-canvas-box"><canvas id="chartZoneDist"></canvas></div>
+          </div>
+        </div>
+
+        <div class="parish-detail">
+          <div class="parish-header">
+            <h2>Resumen Estadístico Descriptivo (Variables Numéricas)</h2>
+            <span style="font-size:0.78rem; color:var(--muted);">Se actualiza automáticamente con los filtros laterales</span>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>N (Lotes)</th>
+                  <th>Media (Promedio)</th>
+                  <th>Mediana</th>
+                  <th>Desv. Estándar</th>
+                  <th>Mínimo</th>
+                  <th>Máximo</th>
+                  <th>Suma Total</th>
+                </tr>
+              </thead>
+              <tbody id="statsSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VENTANA 3: RELACIÓN PRECIO TOTAL VS. METRAJE TOTAL (4 GRÁFICAS)     -->
+      <!-- =================================================================== -->
+      <section id="viewBivariate" class="view-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="label">Pendiente Óptima (θ₁)</div>
+            <div class="value" id="regSlope">$22.44 / m²</div>
+            <div class="sub" id="regIntercept">Intercepto Óptimo (θ₀): $202,008</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">Coeficiente de Pearson (r)</div>
+            <div class="value" id="regPearson">0.2970</div>
+            <div class="sub">Correlación lineal positiva</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">Coef. Determinación (R²)</div>
+            <div class="value" id="regR2">8.82%</div>
+            <div class="sub">Varianza explicada por el metraje</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label">Covarianza (X, Y)</div>
+            <div class="value" id="regCov">1.86 × 10⁹</div>
+            <div class="sub">Relación directa entre área y precio</div>
+          </div>
+        </div>
+
+        <!-- PANEL INTERACTIVO PARA MODIFICAR INTERCEPTO (θ0) Y PENDIENTE (θ1) -->
+        <div class="theta-control-panel">
+          <div class="theta-header">
+            <div>
+              <strong style="font-size:0.94rem; color:var(--blue);">Simulador Interactivo de Regresión y Función de Costo J(θ₀, θ₁)</strong>
+              <div style="font-size:0.78rem; color:var(--muted);">
+                Mueve el <strong>Intercepto (θ₀)</strong> y la <strong>Pendiente (θ₁)</strong> para actualizar las 4 gráficas en tiempo real.
+              </div>
+            </div>
+            <button class="btn btn-primary" id="resetOptimalThetaBtn">Restaurar Óptimo (Mínimos Cuadrados)</button>
+          </div>
+
+          <div class="theta-sliders-grid">
+            <div class="theta-slider-box">
+              <label for="theta0Slider">
+                <span>Intercepto θ₀ (Costo base):</span>
+                <strong id="theta0ValLabel" style="color:var(--blue);">$202,008</strong>
+              </label>
+              <input type="range" id="theta0Slider" min="-200000" max="800000" step="2000" value="202008" />
+              <small>Valor base cuando Metraje = 0 m² (desplaza la recta verticalmente).</small>
+            </div>
+
+            <div class="theta-slider-box">
+              <label for="theta1Slider">
+                <span>Pendiente θ₁ ($/m² marginal):</span>
+                <strong id="theta1ValLabel" style="color:var(--amber);">$22.44 / m²</strong>
+              </label>
+              <input type="range" id="theta1Slider" min="-50" max="150" step="0.5" value="22.44" />
+              <small>Incremento de precio por cada m² adicional (inclinación de la recta).</small>
+            </div>
+
+            <div class="cost-readout-box">
+              <div style="font-size:0.75rem; color:var(--muted);">Modelo actual:</div>
+              <div id="interactiveEqLabel" style="font-family:monospace; font-size:0.86rem; color:var(--text); font-weight:700;">
+                h(x) = 202,008 + 22.44·x
+              </div>
+              <div style="font-size:0.76rem; color:var(--accent); margin-top:2px;">
+                Costo J(θ₀, θ₁) = <strong id="currentCostJLabel">2.15 × 10¹¹</strong>
+                <span id="optimalCostDiffLabel" style="color:var(--muted);">(Óptimo mínimo)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 GRÁFICAS DE RELACIÓN ENTRE PRECIO TOTAL Y METRAJE TOTAL -->
+        <div class="charts-grid-2x2">
+          <div class="chart-card">
+            <h3>Gráfica 1: Dispersión Metraje (X) vs. Precio Total (Y) + Recta Interactiva</h3>
+            <p class="chart-desc">La línea verde sólida es tu modelo interactivo (θ₀, θ₁); la punteada es el óptimo OLS.</p>
+            <div class="chart-canvas-box"><canvas id="chartBiScatter"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>Gráfica 2: Función de Costo J(θ₀) respecto a Intercepto θ₀</h3>
+            <p class="chart-desc">Parábola de error cuadrático medio para la pendiente θ₁ actual; el punto rojo marca tu θ₀.</p>
+            <div class="chart-canvas-box"><canvas id="chartBiCostTheta0"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>Gráfica 3: Función de Costo J(θ₁) respecto a Pendiente θ₁</h3>
+            <p class="chart-desc">Parábola de error cuadrático medio para el intercepto θ₀ actual; el punto rojo marca tu θ₁.</p>
+            <div class="chart-canvas-box"><canvas id="chartBiCostTheta1"></canvas></div>
+          </div>
+
+          <div class="chart-card">
+            <h3>Gráfica 4: Superficie 3D de la Función de Costo J(θ₀, θ₁)</h3>
+            <p class="chart-desc">Arrastra con el mouse para rotar en 3D. El punto rojo muestra tu posición (θ₀, θ₁, J).</p>
+            <div class="chart-canvas-box" id="chartBiCost3D"></div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -627,7 +917,6 @@
       [193,0,150,195000,1300,1,1,1,1],[194,0,318,470000,1477.99,1,1,1,1],[195,2,1640,2620400,1597.8,0,1,1,1]
     ];
 
-    // Normaliza nombres para empatar "El Batán" == "El Batan", "Parroquia Tarqui" == "Tarqui", etc.
     const normalize = s => String(s || '')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\b(parroquia|canton|urbana|rural)\b/gi, '')
@@ -636,7 +925,7 @@
       .trim().toLowerCase();
 
     // =========================================================================
-    // 2. DESCARGA DE LÍMITES REALES DESDE OPENSTREETMAP (OVERPASS API) + CACHÉ
+    // 2. DESCARGA DE LÍMITES REALES (OSM OVERPASS) + MACHÁNGARA GARANTIZADA
     // =========================================================================
     const CACHE_KEY = 'cuenca_real_parishes_geojson_v3';
     let realGeoJSON = null;
@@ -646,7 +935,6 @@
       'https://overpass.kumi.systems/api/interpreter'
     ];
 
-    // Consulta Overpass para obtener TODAS las parroquias reales (admin_level 8, 9 y 10) de Cuenca + Santa Isabel
     const OVERPASS_QUERY = `
       [out:json][timeout:45];
       area["ISO3166-1"="EC"]->.ec;
@@ -660,7 +948,6 @@
       out skel qt;
     `;
 
-    // Consulta alternativa por caja geográfica de Cuenca/Azuay en caso de que el área nominada no devuelva resultados
     const OVERPASS_FALLBACK_QUERY = `
       [out:json][timeout:45];
       (
@@ -693,7 +980,6 @@
         if (!norm) return;
         const adminLvl = Number(f.properties.admin_level || 8);
         const area = bboxArea(f);
-        // Evitar duplicados exactos (mantener el de mayor nivel o mejor detalle)
         const existing = seen.get(norm);
         if (!existing || adminLvl > existing.adminLvl) {
           seen.set(norm, {
@@ -713,38 +999,35 @@
         }
       });
 
-      // Ordenar de mayor área a menor área para que las parroquias urbanas pequeñas queden arriba y sean clickeables
       const features = [...seen.values()]
         .sort((a, b) => b.area - a.area)
         .map(x => x.feature);
 
-     // Inyectar parroquia urbana Machángara si OSM no la devolvió como polígono cerrado
-      if (!seen.has('machangara')) {
-        features.push({
-          type: 'Feature',
-          properties: {
-            name: 'Machángara',
-            norm: 'machangara',
-            admin_level: 9,
-            tipo: 'Urbana'
-          },
-          geometry: {
-            type: 'Polygon',
-            coordinates: [[
-              [-78.9935, -2.8635],
-              [-78.9830, -2.8665],
-              [-78.9665, -2.8655],
-              [-78.9585, -2.8745],
-              [-78.9635, -2.8855],
-              [-78.9825, -2.8855],
-              [-78.9875, -2.8775],
-              [-78.9935, -2.8635]
-            ]]
-          }
-        });
-      }
+      const sinMachangara = features.filter(f => f.properties.norm !== 'machangara');
+      sinMachangara.push({
+        type: 'Feature',
+        properties: {
+          name: 'Machángara',
+          norm: 'machangara',
+          admin_level: 9,
+          tipo: 'Urbana'
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[
+            [-78.9935, -2.8635],
+            [-78.9830, -2.8665],
+            [-78.9665, -2.8655],
+            [-78.9585, -2.8745],
+            [-78.9635, -2.8855],
+            [-78.9825, -2.8855],
+            [-78.9875, -2.8775],
+            [-78.9935, -2.8635]
+          ]]
+        }
+      });
 
-      return { type: 'FeatureCollection', features };
+      return { type: 'FeatureCollection', features: sinMachangara };
     }
 
     async function fetchFromOverpass(query) {
@@ -779,7 +1062,7 @@
             realGeoJSON = JSON.parse(cached);
             if (realGeoJSON && realGeoJSON.features && realGeoJSON.features.length > 0) {
               loader.style.display = 'none';
-              statusBadge.textContent = `${realGeoJSON.features.length} parroquias reales (OSM)`;
+              statusBadge.textContent = `${realGeoJSON.features.length} parroquias cargadas`;
               populateParishSelect();
               renderAll();
               return;
@@ -789,11 +1072,11 @@
       }
 
       loader.style.display = 'flex';
-      loaderText.textContent = 'Descargando límites reales de Cuenca desde OpenStreetMap...';
+      loaderText.textContent = 'Descargando límites reales de Cuenca...';
 
       let result = await fetchFromOverpass(OVERPASS_QUERY);
       if (!result) {
-        loaderText.textContent = 'Probando consulta geográfica alternativa de Cuenca...';
+        loaderText.textContent = 'Probando servidor geográfico alternativo...';
         result = await fetchFromOverpass(OVERPASS_FALLBACK_QUERY);
       }
 
@@ -801,25 +1084,73 @@
         realGeoJSON = result;
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(result)); } catch {}
         loader.style.display = 'none';
-        statusBadge.textContent = `${realGeoJSON.features.length} parroquias reales (OSM)`;
+        statusBadge.textContent = `${realGeoJSON.features.length} parroquias cargadas`;
         populateParishSelect();
         renderAll();
       } else {
-        loaderText.innerHTML = 'No se pudo conectar con OpenStreetMap en este momento.<br/>Haz clic en <strong>"Recargar mapa real"</strong> o carga un archivo <strong>.geojson</strong>.';
-        statusBadge.textContent = 'Error al descargar OSM';
+        loaderText.innerHTML = 'No se pudo descargar el mapa en este momento.<br/>Haz clic en <strong>"Recargar mapa"</strong>.';
+        statusBadge.textContent = 'Error de red';
       }
     }
 
     // =========================================================================
-    // 3. PROCESAMIENTO DE DATOS E ÍNDICE DE COMPRA
+    // 3. PROCESAMIENTO DE DATOS Y CÁLCULOS ESTADÍSTICOS / FUNCIÓN DE COSTO
     // =========================================================================
     let allLots = [];
+    let currentFilteredLots = [];
+    let currentOptimalReg = { M: 22.441574, B: 202008.485102, cov: 0, r: 0, r2: 0 };
+    let userTheta0 = 202008;
+    let userTheta1 = 22.44;
+    let isThetaManual = false;
+    const charts = {};
 
     function median(arr) {
       if (!arr.length) return 0;
       const s = [...arr].sort((a, b) => a - b);
       const m = Math.floor(s.length / 2);
       return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+
+    function stdDev(arr) {
+      if (arr.length < 2) return 0;
+      const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+      const variance = arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (arr.length - 1);
+      return Math.sqrt(variance);
+    }
+
+    function linearRegression(xs, ys) {
+      const n = xs.length;
+      if (n < 2) return { M: 0, B: 0, cov: 0, r: 0, r2: 0 };
+      const meanX = xs.reduce((a, b) => a + b, 0) / n;
+      const meanY = ys.reduce((a, b) => a + b, 0) / n;
+
+      let sxx = 0, syy = 0, sxy = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - meanX;
+        const dy = ys[i] - meanY;
+        sxx += dx * dx;
+        syy += dy * dy;
+        sxy += dx * dy;
+      }
+
+      const cov = sxy / (n - 1);
+      const M = sxx === 0 ? 0 : sxy / sxx;
+      const B = meanY - M * meanX;
+      const r = (sxx === 0 || syy === 0) ? 0 : sxy / Math.sqrt(sxx * syy);
+      const r2 = r * r;
+      return { M, B, cov, r, r2 };
+    }
+
+    // Función de costo J(theta0, theta1) = (1 / 2m) * sum((theta0 + theta1*x_i - y_i)^2)
+    function computeCostJ(lots, t0, t1) {
+      const m = lots.length;
+      if (!m) return 0;
+      let sumSq = 0;
+      for (let i = 0; i < m; i++) {
+        const err = (t0 + t1 * lots[i].metraje) - lots[i].valor;
+        sumSq += err * err;
+      }
+      return sumSq / (2 * m);
     }
 
     function enrichLots(lots) {
@@ -866,17 +1197,20 @@
     const map = L.map('map', { zoomControl: true }).setView([-2.92, -79.05], 11);
 
     const basemaps = {
-      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18 }),
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 18 }),
       dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 18 }),
-      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 18 })
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18 })
     };
 
-    let currentBasemap = basemaps.osm.addTo(map);
+    let currentBasemap = basemaps.sat.addTo(map);
     let geoLayer = null;
     let labelGroup = L.layerGroup().addTo(map);
     let legendControl = null;
 
-    const fmtMoney = n => '$' + Math.round(n).toLocaleString('en-US');
+    const fmtMoney = n => {
+      const sign = n < 0 ? '-' : '';
+      return sign + '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+    };
     const fmtDec = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     function getColorScale(metric, value) {
@@ -926,7 +1260,457 @@
     }
 
     // =========================================================================
-    // 5. FILTRADO Y RENDERIZADO
+    // 5. RENDERIZADO DE GRÁFICAS (VENTANA 2 Y VENTANA 3 INTERACTIVA)
+    // =========================================================================
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(51, 65, 85, 0.55)';
+
+    function upsertChart(key, canvasId, config) {
+      if (charts[key]) charts[key].destroy();
+      const ctx = el(canvasId).getContext('2d');
+      charts[key] = new Chart(ctx, config);
+    }
+
+    function updateInteractiveBivariateCharts() {
+      const filteredLots = currentFilteredLots;
+      const reg = currentOptimalReg;
+      const xs = filteredLots.map(l => l.metraje);
+
+      // Actualizar etiquetas de controles theta0 y theta1
+      el('theta0ValLabel').textContent = fmtMoney(userTheta0);
+      el('theta1ValLabel').textContent = `$${fmtDec(userTheta1)} / m²`;
+      el('interactiveEqLabel').textContent = `h(x) = ${fmtMoney(userTheta0)} ${userTheta1 >= 0 ? '+' : '-'} ${fmtDec(Math.abs(userTheta1))}·x`;
+
+      const currentJ = computeCostJ(filteredLots, userTheta0, userTheta1);
+      const optimalJ = computeCostJ(filteredLots, reg.B, reg.M);
+      el('currentCostJLabel').textContent = currentJ.toExponential(3);
+
+      const ratio = optimalJ > 0 ? ((currentJ - optimalJ) / optimalJ) * 100 : 0;
+      if (Math.abs(ratio) < 0.1) {
+        el('optimalCostDiffLabel').textContent = '(En el mínimo óptimo)';
+        el('optimalCostDiffLabel').style.color = '#10b981';
+      } else {
+        el('optimalCostDiffLabel').textContent = `(+${ratio.toFixed(1)}% sobre el mínimo)`;
+        el('optimalCostDiffLabel').style.color = '#f59e0b';
+      }
+
+      const minX = xs.length ? Math.min(...xs) : 0;
+      const maxX = xs.length ? Math.max(...xs) : 1000;
+
+      // GRÁFICA 1: Dispersión Metraje (X) vs Precio Total (Y) + Recta Interactiva y Recta Óptima
+      upsertChart('biScatter', 'chartBiScatter', {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Terrenos (Metraje vs Precio)',
+              data: filteredLots.map(l => ({ x: l.metraje, y: l.valor, parroquia: l.parroquia, id: l.id })),
+              backgroundColor: 'rgba(56, 189, 248, 0.72)',
+              pointRadius: 5
+            },
+            {
+              label: `Tu Recta (θ₀=${fmtMoney(userTheta0)}, θ₁=${fmtDec(userTheta1)})`,
+              type: 'line',
+              data: xs.length >= 2 ? [
+                { x: minX, y: userTheta0 + userTheta1 * minX },
+                { x: maxX, y: userTheta0 + userTheta1 * maxX }
+              ] : [],
+              borderColor: '#10b981',
+              borderWidth: 3,
+              pointRadius: 0,
+              fill: false
+            },
+            {
+              label: 'Recta Óptima OLS',
+              type: 'line',
+              data: xs.length >= 2 ? [
+                { x: minX, y: reg.B + reg.M * minX },
+                { x: maxX, y: reg.B + reg.M * maxX }
+              ] : [],
+              borderColor: '#94a3b8',
+              borderDash: [6, 5],
+              borderWidth: 1.8,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const raw = ctx.raw;
+                  if (raw.id) return `#${raw.id} (${raw.parroquia}): ${raw.x.toLocaleString()} m² → ${fmtMoney(raw.y)}`;
+                  return `${ctx.dataset.label}: ${Math.round(raw.x).toLocaleString()} m² → ${fmtMoney(raw.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Metraje Total (m²)' } },
+            y: { title: { display: true, text: 'Precio Total ($)' } }
+          }
+        }
+      });
+
+      // GRÁFICA 2: Función de Costo J(θ₀) respecto al intercepto θ₀ (fijando θ₁ actual)
+      const t0Min = -200000;
+      const t0Max = 800000;
+      const stepT0 = (t0Max - t0Min) / 40;
+      const costTheta0CurvePoints = [];
+
+      for (let t0 = t0Min; t0 <= t0Max + 1; t0 += stepT0) {
+        costTheta0CurvePoints.push({
+          x: Math.round(t0),
+          y: computeCostJ(filteredLots, t0, userTheta1)
+        });
+      }
+
+      upsertChart('biCostTheta0', 'chartBiCostTheta0', {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: `Curva J(θ₀) con θ₁ = $${fmtDec(userTheta1)}/m²`,
+              data: costTheta0CurvePoints,
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.14)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.25
+            },
+            {
+              label: `Tu θ₀ actual (${fmtMoney(userTheta0)})`,
+              type: 'scatter',
+              data: [{ x: userTheta0, y: currentJ }],
+              backgroundColor: '#f43f5e',
+              borderColor: '#ffffff',
+              borderWidth: 2,
+              pointRadius: 7
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `θ₀ = ${fmtMoney(ctx.raw.x)} → Costo J = ${ctx.raw.y.toExponential(3)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              title: { display: true, text: 'Intercepto θ₀ ($)' },
+              ticks: {
+                callback: v => '$' + (Number(v) / 1000).toFixed(0) + 'k'
+              }
+            },
+            y: {
+              title: { display: true, text: 'Función de Costo J(θ₀)' },
+              ticks: {
+                callback: v => Number(v).toExponential(1)
+              }
+            }
+          }
+        }
+      });
+
+      // GRÁFICA 3: Función de Costo J(θ₁) respecto a la pendiente θ₁ (fijando θ₀ actual)
+      const t1Center = reg.M;
+      const t1Min = Math.min(-50, Math.floor(t1Center - 80));
+      const t1Max = Math.max(150, Math.ceil(t1Center + 80));
+      const stepT1 = (t1Max - t1Min) / 40;
+      const costCurvePoints = [];
+
+      for (let t1 = t1Min; t1 <= t1Max + 0.001; t1 += stepT1) {
+        costCurvePoints.push({
+          x: +t1.toFixed(2),
+          y: computeCostJ(filteredLots, userTheta0, t1)
+        });
+      }
+
+      upsertChart('biCostTheta1', 'chartBiCostTheta1', {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: `Curva J(θ₁) con θ₀ = ${fmtMoney(userTheta0)}`,
+              data: costCurvePoints,
+              borderColor: '#a78bfa',
+              backgroundColor: 'rgba(167, 139, 250, 0.14)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.25
+            },
+            {
+              label: `Tu θ₁ actual (${fmtDec(userTheta1)})`,
+              type: 'scatter',
+              data: [{ x: userTheta1, y: currentJ }],
+              backgroundColor: '#f43f5e',
+              borderColor: '#ffffff',
+              borderWidth: 2,
+              pointRadius: 7
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => `θ₁ = $${fmtDec(ctx.raw.x)}/m² → Costo J = ${ctx.raw.y.toExponential(3)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              title: { display: true, text: 'Pendiente θ₁ ($/m²)' }
+            },
+            y: {
+              title: { display: true, text: 'Función de Costo J(θ₁)' },
+              ticks: {
+                callback: v => Number(v).toExponential(1)
+              }
+            }
+          }
+        }
+      });
+
+      // GRÁFICA 4: Superficie 3D Interactiva de la Función de Costo J(θ₀, θ₁)
+      const container3D = el('chartBiCost3D');
+      if (!filteredLots.length || typeof Plotly === 'undefined') {
+        container3D.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);">Sin datos suficientes para superficie 3D</div>';
+        return;
+      }
+
+      const gridSteps = 22;
+      const t0Vals = [];
+      const t1Vals = [];
+      for (let i = 0; i <= gridSteps; i++) {
+        t0Vals.push(t0Min + (i * (t0Max - t0Min)) / gridSteps);
+        t1Vals.push(t1Min + (i * (t1Max - t1Min)) / gridSteps);
+      }
+
+      const zMatrix = t1Vals.map(t1 =>
+        t0Vals.map(t0 => computeCostJ(filteredLots, t0, t1))
+      );
+
+      const surfaceTrace = {
+        type: 'surface',
+        x: t0Vals,
+        y: t1Vals,
+        z: zMatrix,
+        colorscale: 'Viridis',
+        opacity: 0.88,
+        showscale: false,
+        name: 'J(θ₀, θ₁)',
+        hovertemplate: 'θ₀: $%{x:,.0f}<br>θ₁: $%{y:.2f}/m²<br>Costo J: %{z:.2e}<extra></extra>'
+      };
+
+      const currentMarkerTrace = {
+        type: 'scatter3d',
+        mode: 'markers',
+        x: [userTheta0],
+        y: [userTheta1],
+        z: [currentJ],
+        marker: {
+          size: 7,
+          color: '#f43f5e',
+          line: { color: '#ffffff', width: 2 }
+        },
+        name: 'Tu (θ₀, θ₁)',
+        hovertemplate: 'Tu posición<br>θ₀: $%{x:,.0f}<br>θ₁: $%{y:.2f}/m²<br>Costo J: %{z:.2e}<extra></extra>'
+      };
+
+      const layout3D = {
+        margin: { l: 0, r: 0, b: 0, t: 10 },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: '#94a3b8', size: 10 },
+        showlegend: false,
+        scene: {
+          xaxis: { title: 'θ₀ (Intercepto $)', gridcolor: '#334155', zerolinecolor: '#475569' },
+          yaxis: { title: 'θ₁ (Pendiente $/m²)', gridcolor: '#334155', zerolinecolor: '#475569' },
+          zaxis: { title: 'Costo J(θ₀, θ₁)', gridcolor: '#334155', zerolinecolor: '#475569' },
+          camera: { eye: { x: 1.55, y: -1.55, z: 0.95 } }
+        }
+      };
+
+      Plotly.react(container3D, [surfaceTrace, currentMarkerTrace], layout3D, { displayModeBar: false, responsive: true });
+    }
+
+    function renderStatsAndCharts(filteredLots) {
+      currentFilteredLots = filteredLots;
+
+      // 1. Tabla de Resumen Estadístico Descriptivo (Ventana 2)
+      const variables = [
+        { label: 'Precio Total ($)', arr: filteredLots.map(l => l.valor), money: true, unit: '' },
+        { label: 'Metraje Total (m²)', arr: filteredLots.map(l => l.metraje), money: false, unit: ' m²' },
+        { label: 'Valor por m² ($/m²)', arr: filteredLots.map(l => l.valorM2), money: true, unit: '/m²' },
+        { label: 'Índice de Compra (0–100)', arr: filteredLots.map(l => l.score), money: false, unit: ' pts' }
+      ];
+
+      el('statsSummaryBody').innerHTML = variables.map(v => {
+        if (!v.arr.length) {
+          return `<tr><td><strong>${v.label}</strong></td><td colspan="7" style="color:var(--muted);">Sin datos</td></tr>`;
+        }
+        const n = v.arr.length;
+        const mean = v.arr.reduce((a, b) => a + b, 0) / n;
+        const med = median(v.arr);
+        const sd = stdDev(v.arr);
+        const min = Math.min(...v.arr);
+        const max = Math.max(...v.arr);
+        const sum = v.arr.reduce((a, b) => a + b, 0);
+        const fmt = x => v.money ? `$${fmtDec(x)}${v.unit}` : `${fmtDec(x)}${v.unit}`;
+        return `
+          <tr>
+            <td><strong>${v.label}</strong></td>
+            <td>${n}</td>
+            <td>${fmt(mean)}</td>
+            <td>${fmt(med)}</td>
+            <td>${fmt(sd)}</td>
+            <td>${fmt(min)}</td>
+            <td>${fmt(max)}</td>
+            <td>${fmt(sum)}</td>
+          </tr>`;
+      }).join('');
+
+      // Gráficas Ventana 2
+      const parishes = [...new Set(filteredLots.map(l => l.parroquia))].sort();
+      const avgM2Arr = parishes.map(p => {
+        const sub = filteredLots.filter(l => l.parroquia === p);
+        return +(sub.reduce((s, l) => s + l.valorM2, 0) / sub.length).toFixed(2);
+      });
+      const medM2Arr = parishes.map(p => +median(filteredLots.filter(l => l.parroquia === p).map(l => l.valorM2)).toFixed(2));
+      const countArr = parishes.map(p => filteredLots.filter(l => l.parroquia === p).length);
+      const avgValArr = parishes.map(p => {
+        const sub = filteredLots.filter(l => l.parroquia === p);
+        return Math.round(sub.reduce((s, l) => s + l.valor, 0) / sub.length);
+      });
+
+      upsertChart('priceM2', 'chartPriceM2', {
+        type: 'bar',
+        data: {
+          labels: parishes,
+          datasets: [
+            { label: 'Promedio $/m²', data: avgM2Arr, backgroundColor: '#38bdf8', borderRadius: 5 },
+            { label: 'Mediana $/m²', data: medM2Arr, backgroundColor: '#10b981', borderRadius: 5 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      upsertChart('parishCount', 'chartParishCount', {
+        type: 'bar',
+        data: {
+          labels: parishes,
+          datasets: [
+            { label: 'Cantidad de lotes', data: countArr, backgroundColor: '#a78bfa', yAxisID: 'y', borderRadius: 5 },
+            { label: 'Precio total promedio ($)', data: avgValArr, type: 'line', borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { position: 'left', title: { display: true, text: 'N° Lotes' } },
+            y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Precio ($)' } }
+          }
+        }
+      });
+
+      const pctServ = parishes.map(p => {
+        const sub = filteredLots.filter(l => l.parroquia === p);
+        return +((sub.filter(l => l.servicios === 'Si').length / sub.length) * 100).toFixed(1);
+      });
+      const pctAlc = parishes.map(p => {
+        const sub = filteredLots.filter(l => l.parroquia === p);
+        return +((sub.filter(l => l.alcantarillado === 'Si').length / sub.length) * 100).toFixed(1);
+      });
+      const pctPln = parishes.map(p => {
+        const sub = filteredLots.filter(l => l.parroquia === p);
+        return +((sub.filter(l => l.topografia === 'Plano').length / sub.length) * 100).toFixed(1);
+      });
+
+      upsertChart('infra', 'chartInfra', {
+        type: 'bar',
+        data: {
+          labels: parishes,
+          datasets: [
+            { label: '% Servicios Básicos', data: pctServ, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: '% Alcantarillado', data: pctAlc, backgroundColor: '#38bdf8', borderRadius: 4 },
+            { label: '% Terreno Plano', data: pctPln, backgroundColor: '#f59e0b', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { max: 100, title: { display: true, text: 'Porcentaje (%)' } } }
+        }
+      });
+
+      const urbCount = filteredLots.filter(l => l.zona === 'Urbano').length;
+      const rurCount = filteredLots.filter(l => l.zona === 'Rural').length;
+
+      upsertChart('zoneDist', 'chartZoneDist', {
+        type: 'doughnut',
+        data: {
+          labels: [`Rural (${rurCount})`, `Urbano (${urbCount})`],
+          datasets: [{
+            data: [rurCount, urbCount],
+            backgroundColor: ['#f59e0b', '#38bdf8'],
+            borderColor: '#1e293b',
+            borderWidth: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      // =====================================================================
+      // VENTANA 3: CÁLCULO ÓPTIMO + GRÁFICAS INTERACTIVAS 1, 2, 3 Y 4
+      // =====================================================================
+      const xs = filteredLots.map(l => l.metraje);
+      const ys = filteredLots.map(l => l.valor);
+      const reg = linearRegression(xs, ys);
+      currentOptimalReg = reg;
+
+      el('regSlope').textContent = `$${fmtDec(reg.M)} / m²`;
+      el('regIntercept').textContent = `Intercepto Óptimo (θ₀): ${fmtMoney(reg.B)}`;
+      el('regPearson').textContent = reg.r.toFixed(4);
+      el('regR2').textContent = `${(reg.r2 * 100).toFixed(2)}%`;
+      el('regCov').textContent = reg.cov.toExponential(2);
+
+      // Si el usuario no ha movido manualmente los sliders, sincronizar con el óptimo
+      if (!isThetaManual) {
+        userTheta0 = Math.round(reg.B);
+        userTheta1 = Number(reg.M.toFixed(2));
+        el('theta0Slider').value = Math.max(-200000, Math.min(800000, userTheta0));
+        el('theta1Slider').value = Math.max(-50, Math.min(150, userTheta1));
+      }
+
+      // Actualizar las 4 gráficas interactivas de la Ventana 3
+      updateInteractiveBivariateCharts();
+    }
+
+    // =========================================================================
+    // 6. FILTRADO Y RENDERIZADO GENERAL
     // =========================================================================
     function populateParishSelect() {
       const select = el('parroquiaFilter');
@@ -1015,7 +1799,6 @@
       const filtered = getFilteredLots(false);
       const filteredAllParishes = getFilteredLots(true);
 
-      // KPIs
       const kpi = computeStats(filtered);
       el('kpiCount').textContent = kpi.count;
       el('kpiParroquiaSub').textContent = selectedNorm === 'TODAS' ? 'Todas las parroquias' : selectedText;
@@ -1026,7 +1809,6 @@
       el('kpiAvgMetraje').textContent = kpi.count ? `${Math.round(kpi.avgMetraje).toLocaleString('en-US')} m²` : '—';
       el('kpiServicesPct').textContent = `${kpi.pctServicios.toFixed(0)}% con servicios básicos`;
 
-      // Mapa real
       if (realGeoJSON) {
         const statsByNorm = {};
         realGeoJSON.features.forEach(f => {
@@ -1070,11 +1852,7 @@
 
             if (showLabels) {
               const center = layer.getBounds().getCenter();
-              const lbl = L.tooltip({
-                permanent: true,
-                direction: 'center',
-                className: 'parish-label'
-              })
+              const lbl = L.tooltip({ permanent: true, direction: 'center', className: 'parish-label' })
                 .setContent(hasData ? `${name} (${st.count})` : name)
                 .setLatLng(center);
               labelGroup.addLayer(lbl);
@@ -1100,7 +1878,6 @@
 
       updateLegend(metric);
 
-      // Tabla
       const sortBy = el('sortFilter').value;
       const sorted = [...filtered].sort((a, b) => {
         if (sortBy === 'score_desc') return b.score - a.score || a.valorM2 - b.valorM2;
@@ -1117,35 +1894,72 @@
       const tbody = el('lotsTableBody');
       if (!sorted.length) {
         tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:22px; color:var(--muted);">No hay terrenos registrados en esta parroquia con los filtros seleccionados.</td></tr>`;
-        return;
+      } else {
+        tbody.innerHTML = sorted.map(l => {
+          const scoreColor = l.score >= 80 ? '#10b981' : l.score >= 55 ? '#f59e0b' : '#f43f5e';
+          return `
+            <tr>
+              <td>#${l.id}</td>
+              <td><strong>${l.parroquia}</strong></td>
+              <td>${fmtMoney(l.valor)}</td>
+              <td>${l.metraje.toLocaleString('en-US')} m²</td>
+              <td>$${fmtDec(l.valorM2)}</td>
+              <td><span class="pill ${l.zona === 'Urbano' ? 'pill-urb' : 'pill-rur'}">${l.zona}</span></td>
+              <td><span class="pill ${l.servicios === 'Si' ? 'pill-yes' : 'pill-no'}">${l.servicios}</span></td>
+              <td><span class="pill ${l.alcantarillado === 'Si' ? 'pill-yes' : 'pill-no'}">${l.alcantarillado}</span></td>
+              <td>${l.topografia}</td>
+              <td>
+                <span class="score-bar" style="color:${scoreColor}">
+                  <span class="score-dot" style="background:${scoreColor}"></span>
+                  ${l.score}/100
+                </span>
+              </td>
+            </tr>`;
+        }).join('');
       }
 
-      tbody.innerHTML = sorted.map(l => {
-        const scoreColor = l.score >= 80 ? '#10b981' : l.score >= 55 ? '#f59e0b' : '#f43f5e';
-        return `
-          <tr>
-            <td>#${l.id}</td>
-            <td><strong>${l.parroquia}</strong></td>
-            <td>${fmtMoney(l.valor)}</td>
-            <td>${l.metraje.toLocaleString('en-US')} m²</td>
-            <td>$${fmtDec(l.valorM2)}</td>
-            <td><span class="pill ${l.zona === 'Urbano' ? 'pill-urb' : 'pill-rur'}">${l.zona}</span></td>
-            <td><span class="pill ${l.servicios === 'Si' ? 'pill-yes' : 'pill-no'}">${l.servicios}</span></td>
-            <td><span class="pill ${l.alcantarillado === 'Si' ? 'pill-yes' : 'pill-no'}">${l.alcantarillado}</span></td>
-            <td>${l.topografia}</td>
-            <td>
-              <span class="score-bar" style="color:${scoreColor}">
-                <span class="score-dot" style="background:${scoreColor}"></span>
-                ${l.score}/100
-              </span>
-            </td>
-          </tr>`;
-      }).join('');
+      renderStatsAndCharts(filtered);
     }
 
     // =========================================================================
-    // 6. CARGA DE EXCEL O GEOJSON LOCAL
+    // 7. EVENTOS DE PESTAÑAS, SLIDERS DE THETA Y CARGA DE EXCEL
     // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const targetId = btn.dataset.tab;
+        el(targetId).classList.add('active');
+        if (targetId === 'viewMap') {
+          setTimeout(() => map.invalidateSize(), 150);
+        } else if (targetId === 'viewBivariate') {
+          setTimeout(() => updateInteractiveBivariateCharts(), 100);
+        }
+      });
+    });
+
+    el('theta0Slider').addEventListener('input', e => {
+      isThetaManual = true;
+      userTheta0 = Number(e.target.value);
+      updateInteractiveBivariateCharts();
+    });
+
+    el('theta1Slider').addEventListener('input', e => {
+      isThetaManual = true;
+      userTheta1 = Number(e.target.value);
+      updateInteractiveBivariateCharts();
+    });
+
+    el('resetOptimalThetaBtn').addEventListener('click', () => {
+      isThetaManual = false;
+      userTheta0 = Math.round(currentOptimalReg.B);
+      userTheta1 = Number(currentOptimalReg.M.toFixed(2));
+      el('theta0Slider').value = Math.max(-200000, Math.min(800000, userTheta0));
+      el('theta1Slider').value = Math.max(-50, Math.min(150, userTheta1));
+      updateInteractiveBivariateCharts();
+    });
+
     el('excelInput').addEventListener('change', evt => {
       const file = evt.target.files[0];
       if (!file) return;
@@ -1175,6 +1989,7 @@
         if (cleaned.length) {
           allLots = enrichLots(cleaned);
           el('datasetCount').textContent = `${allLots.length} terrenos (Excel)`;
+          isThetaManual = false;
           populateParishSelect();
           renderAll();
         }
@@ -1182,34 +1997,15 @@
       reader.readAsArrayBuffer(file);
     });
 
-    el('geojsonInput').addEventListener('change', evt => {
-      const file = evt.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const raw = JSON.parse(e.target.result);
-          realGeoJSON = cleanGeoJSON(raw);
-          el('mapLoader').style.display = 'none';
-          el('geoStatus').textContent = `${realGeoJSON.features.length} parroquias (GeoJSON local)`;
-          populateParishSelect();
-          renderAll();
-        } catch {
-          alert('El archivo seleccionado no es un GeoJSON válido.');
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    // =========================================================================
-    // 7. INICIALIZACIÓN
-    // =========================================================================
     function init() {
       loadEmbeddedData();
       populateParishSelect();
 
       ['parroquiaFilter', 'maxValor', 'maxM2', 'minMetraje', 'zonaFilter', 'topoFilter', 'serviciosFilter', 'alcantFilter', 'sortFilter', 'colorMetric', 'toggleLabels']
-        .forEach(id => el(id).addEventListener('input', renderAll));
+        .forEach(id => el(id).addEventListener('input', () => {
+          isThetaManual = false;
+          renderAll();
+        }));
 
       el('basemapSelect').addEventListener('change', e => {
         map.removeLayer(currentBasemap);
@@ -1231,6 +2027,7 @@
         el('serviciosFilter').value = 'TODOS';
         el('alcantFilter').value = 'TODOS';
         el('sortFilter').value = 'score_desc';
+        isThetaManual = false;
         map.setView([-2.92, -79.05], 11);
         renderAll();
       });
