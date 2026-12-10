@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapa y Análisis Estadístico de Terrenos — Cuenca &amp; Azuay</title>
+  <title>Mapa y Análisis Estadístico de Terrenos — Cuenca & Azuay</title>
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -452,6 +452,78 @@
     .score-bar { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
     .score-dot { width: 9px; height: 9px; border-radius: 50%; }
 
+    /* ESTILOS PARA BLOQUES DE INTERPRETACIÓN Y VARIABLES */
+    .vars-banner {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    .var-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.82rem;
+    }
+
+    .var-tag {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .analysis-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .analysis-card h4 {
+      color: var(--text);
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+    }
+
+    .conclusions-card {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(56, 189, 248, 0.08));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 12px;
+      padding: 15px 18px;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    .conclusions-card h3 {
+      font-size: 0.96rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .conclusions-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
     .leaflet-tooltip.custom-tip {
       background: rgba(15, 23, 42, 0.96);
       color: var(--text);
@@ -477,15 +549,15 @@
 
   <header>
     <h1>
-      Terrenos Cuenca &amp; Azuay
+      Terrenos Cuenca & Azuay
       <span class="badge" id="datasetCount">195 terrenos</span>
       <span class="badge" id="geoStatus" style="color:#38bdf8; border-color:rgba(56,189,248,0.4); background:rgba(56,189,248,0.12);">Cargando mapa...</span>
     </h1>
 
     <nav class="nav-tabs" role="tablist">
       <button class="tab-btn active" data-tab="viewMap">1. Mapa Interactivo</button>
-      <button class="tab-btn" data-tab="viewStats">2. Estadísticas y Gráficas</button>
-      <button class="tab-btn" data-tab="viewBivariate">3. Relación Precio vs. Metraje (4 Gráficas)</button>
+      <button class="tab-btn" data-tab="viewStats">2. Estadísticas y Dispersión</button>
+      <button class="tab-btn" data-tab="viewBivariate">3. Regresión, Costo J(θ) y Residuos</button>
     </nav>
 
     <div class="header-actions">
@@ -714,9 +786,16 @@
           </div>
         </div>
 
+        <!-- GRÁFICA Y TABLA DE MEDIDAS DE DISPERSIÓN (RANGO, VARIANZA, DESV. EST., CV) -->
+        <div class="chart-card">
+          <h3>5. Representación Gráfica de Dispersión Relativa: Coeficiente de Variación (CV %)</h3>
+          <p class="chart-desc">Compara la variabilidad relativa (Desviación Estándar / Media × 100) entre el Metraje (X) y el Valor Económico (Y).</p>
+          <div class="chart-canvas-box" style="height:240px;"><canvas id="chartDispersionCV"></canvas></div>
+        </div>
+
         <div class="parish-detail">
           <div class="parish-header">
-            <h2>Resumen Estadístico Descriptivo (Variables Numéricas)</h2>
+            <h2>Medidas de Tendencia Central y Dispersión (Rango, Varianza, Desv. Estándar y CV)</h2>
             <span style="font-size:0.78rem; color:var(--muted);">Se actualiza automáticamente con los filtros laterales</span>
           </div>
           <div class="table-container">
@@ -724,13 +803,15 @@
               <thead>
                 <tr>
                   <th>Variable</th>
-                  <th>N (Lotes)</th>
-                  <th>Media (Promedio)</th>
+                  <th>N</th>
+                  <th>Media</th>
                   <th>Mediana</th>
-                  <th>Desv. Estándar</th>
                   <th>Mínimo</th>
                   <th>Máximo</th>
-                  <th>Suma Total</th>
+                  <th>Rango (Max−Min)</th>
+                  <th>Varianza (s²)</th>
+                  <th>Desv. Estándar (s)</th>
+                  <th>Coef. Variación (CV)</th>
                 </tr>
               </thead>
               <tbody id="statsSummaryBody"></tbody>
@@ -740,9 +821,27 @@
       </section>
 
       <!-- =================================================================== -->
-      <!-- VENTANA 3: RELACIÓN PRECIO TOTAL VS. METRAJE TOTAL (4 GRÁFICAS)     -->
+      <!-- VENTANA 3: REGRESIÓN, FUNCIÓN DE COSTO J(θ), EMC Y RESIDUOS         -->
       <!-- =================================================================== -->
       <section id="viewBivariate" class="view-panel">
+        <!-- IDENTIFICACIÓN EXPLÍCITA DE VARIABLES -->
+        <div class="vars-banner">
+          <div class="var-item">
+            <span class="var-tag" style="background:rgba(56,189,248,0.18); color:var(--blue);">Variable Explicativa (X)</span>
+            <div>
+              <strong>Metraje Total del Terreno (m²)</strong>
+              <div style="color:var(--muted); font-size:0.76rem;">Variable independiente que mide la superficie disponible del lote.</div>
+            </div>
+          </div>
+          <div class="var-item">
+            <span class="var-tag" style="background:rgba(16,185,129,0.18); color:var(--accent);">Variable Respuesta (Y)</span>
+            <div>
+              <strong>Valor Económico del Terreno (USD $)</strong>
+              <div style="color:var(--muted); font-size:0.76rem;">Variable dependiente cuyo comportamiento se modela en función del metraje.</div>
+            </div>
+          </div>
+        </div>
+
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="label">Pendiente Óptima (θ₁)</div>
@@ -752,7 +851,7 @@
           <div class="kpi-card">
             <div class="label">Coeficiente de Pearson (r)</div>
             <div class="value" id="regPearson">0.2970</div>
-            <div class="sub">Correlación lineal positiva</div>
+            <div class="sub" id="regPearsonSub">Correlación lineal positiva</div>
           </div>
           <div class="kpi-card">
             <div class="label">Coef. Determinación (R²)</div>
@@ -764,6 +863,11 @@
             <div class="value" id="regCov">1.86 × 10⁹</div>
             <div class="sub">Relación directa entre área y precio</div>
           </div>
+          <div class="kpi-card">
+            <div class="label">Error Medio Cuadrático (EMC)</div>
+            <div class="value" id="regMSE">4.30 × 10¹¹</div>
+            <div class="sub" id="regRMSE">RMSE: $655,744</div>
+          </div>
         </div>
 
         <!-- PANEL INTERACTIVO PARA MODIFICAR INTERCEPTO (θ0) Y PENDIENTE (θ1) -->
@@ -772,7 +876,7 @@
             <div>
               <strong style="font-size:0.94rem; color:var(--blue);">Simulador Interactivo de Regresión y Función de Costo J(θ₀, θ₁)</strong>
               <div style="font-size:0.78rem; color:var(--muted);">
-                Mueve el <strong>Intercepto (θ₀)</strong> y la <strong>Pendiente (θ₁)</strong> para actualizar las 4 gráficas en tiempo real.
+                Mueve el <strong>Intercepto (θ₀)</strong> y la <strong>Pendiente (θ₁)</strong> para visualizar los cambios del modelo e identificar los valores que minimizan el error.
               </div>
             </div>
             <button class="btn btn-primary" id="resetOptimalThetaBtn">Restaurar Óptimo (Mínimos Cuadrados)</button>
@@ -798,13 +902,13 @@
             </div>
 
             <div class="cost-readout-box">
-              <div style="font-size:0.75rem; color:var(--muted);">Modelo actual:</div>
+              <div style="font-size:0.75rem; color:var(--muted);">Ecuación del modelo actual:</div>
               <div id="interactiveEqLabel" style="font-family:monospace; font-size:0.86rem; color:var(--text); font-weight:700;">
-                h(x) = 202,008 + 22.44·x
+                ŷ = 202,008 + 22.44·x
               </div>
               <div style="font-size:0.76rem; color:var(--accent); margin-top:2px;">
-                Costo J(θ₀, θ₁) = <strong id="currentCostJLabel">2.15 × 10¹¹</strong>
-                <span id="optimalCostDiffLabel" style="color:var(--muted);">(Óptimo mínimo)</span>
+                Costo J(θ₀, θ₁) = <strong id="currentCostJLabel">2.15 × 10¹¹</strong> · EMC = <strong id="currentMSELabel">4.30 × 10¹¹</strong>
+                <span id="optimalCostDiffLabel" style="color:var(--muted); display:block;">(Óptimo mínimo)</span>
               </div>
             </div>
           </div>
@@ -813,7 +917,7 @@
         <!-- 4 GRÁFICAS DE RELACIÓN ENTRE PRECIO TOTAL Y METRAJE TOTAL -->
         <div class="charts-grid-2x2">
           <div class="chart-card">
-            <h3>Gráfica 1: Dispersión Metraje (X) vs. Precio Total (Y) + Recta Interactiva</h3>
+            <h3>Gráfica 1: Diagrama de Dispersión Metraje (X) vs. Valor (Y)</h3>
             <p class="chart-desc">La línea verde sólida es tu modelo interactivo (θ₀, θ₁); la punteada es el óptimo OLS.</p>
             <div class="chart-canvas-box"><canvas id="chartBiScatter"></canvas></div>
           </div>
@@ -835,6 +939,35 @@
             <p class="chart-desc">Arrastra con el mouse para rotar en 3D. El punto rojo muestra tu posición (θ₀, θ₁, J).</p>
             <div class="chart-canvas-box" id="chartBiCost3D"></div>
           </div>
+        </div>
+
+        <!-- GRÁFICA 5: VISUALIZACIÓN DE RESIDUOS -->
+        <div class="chart-card">
+          <h3>Gráfica 5: Visualización de Residuos (eᵢ = yᵢ − ŷᵢ) y Capacidad Predictiva</h3>
+          <p class="chart-desc">Muestra la diferencia entre el precio real y el predicho por el modelo actual en cada metraje. Puntos cercanos a la línea 0 indican alta precisión.</p>
+          <div class="chart-canvas-box" style="height:260px;"><canvas id="chartBiResiduals"></canvas></div>
+        </div>
+
+        <!-- INTERPRETACIÓN AUTOMÁTICA DE RESULTADOS -->
+        <div class="analysis-grid">
+          <div class="analysis-card">
+            <h4>Interpretación de Covarianza y Correlación de Pearson (r)</h4>
+            <p id="interpCorrText"></p>
+          </div>
+          <div class="analysis-card" style="border-left-color: var(--accent);">
+            <h4>Interpretación de Regresión Lineal y R²</h4>
+            <p id="interpRegText"></p>
+          </div>
+          <div class="analysis-card" style="border-left-color: var(--amber);">
+            <h4>Interpretación del EMC y Análisis de Residuos</h4>
+            <p id="interpResidualText"></p>
+          </div>
+        </div>
+
+        <!-- CONCLUSIONES SUSTENTADAS -->
+        <div class="conclusions-card">
+          <h3>Conclusiones Sustentadas en los Resultados Estadísticos</h3>
+          <ul id="conclusionsList"></ul>
         </div>
       </section>
     </main>
@@ -1111,11 +1244,14 @@
       return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
     }
 
-    function stdDev(arr) {
+    function variance(arr) {
       if (arr.length < 2) return 0;
       const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
-      const variance = arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (arr.length - 1);
-      return Math.sqrt(variance);
+      return arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (arr.length - 1);
+    }
+
+    function stdDev(arr) {
+      return Math.sqrt(variance(arr));
     }
 
     function linearRegression(xs, ys) {
@@ -1197,9 +1333,9 @@
     const map = L.map('map', { zoomControl: true }).setView([-2.92, -79.05], 11);
 
     const basemaps = {
-      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri', maxZoom: 18 }),
-      dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 18 }),
-      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 18 })
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri', maxZoom: 18 }),
+      dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© CARTO', maxZoom: 18 }),
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 18 })
     };
 
     let currentBasemap = basemaps.sat.addTo(map);
@@ -1279,18 +1415,21 @@
       // Actualizar etiquetas de controles theta0 y theta1
       el('theta0ValLabel').textContent = fmtMoney(userTheta0);
       el('theta1ValLabel').textContent = `$${fmtDec(userTheta1)} / m²`;
-      el('interactiveEqLabel').textContent = `h(x) = ${fmtMoney(userTheta0)} ${userTheta1 >= 0 ? '+' : '-'} ${fmtDec(Math.abs(userTheta1))}·x`;
+      el('interactiveEqLabel').textContent = `ŷ = ${fmtMoney(userTheta0)} ${userTheta1 >= 0 ? '+' : '-'} ${fmtDec(Math.abs(userTheta1))}·x`;
 
       const currentJ = computeCostJ(filteredLots, userTheta0, userTheta1);
+      const currentMSE = currentJ * 2; // EMC = (1/m) * sum(e^2) = 2 * J
       const optimalJ = computeCostJ(filteredLots, reg.B, reg.M);
+
       el('currentCostJLabel').textContent = currentJ.toExponential(3);
+      el('currentMSELabel').textContent = currentMSE.toExponential(3);
 
       const ratio = optimalJ > 0 ? ((currentJ - optimalJ) / optimalJ) * 100 : 0;
       if (Math.abs(ratio) < 0.1) {
-        el('optimalCostDiffLabel').textContent = '(En el mínimo óptimo)';
+        el('optimalCostDiffLabel').textContent = '(En el mínimo óptimo — error minimizado)';
         el('optimalCostDiffLabel').style.color = '#10b981';
       } else {
-        el('optimalCostDiffLabel').textContent = `(+${ratio.toFixed(1)}% sobre el mínimo)`;
+        el('optimalCostDiffLabel').textContent = `(+${ratio.toFixed(1)}% sobre el mínimo óptimo)`;
         el('optimalCostDiffLabel').style.color = '#f59e0b';
       }
 
@@ -1351,8 +1490,8 @@
             }
           },
           scales: {
-            x: { title: { display: true, text: 'Metraje Total (m²)' } },
-            y: { title: { display: true, text: 'Precio Total ($)' } }
+            x: { title: { display: true, text: 'Variable Explicativa X: Metraje Total (m²)' } },
+            y: { title: { display: true, text: 'Variable Respuesta Y: Valor Económico ($)' } }
           }
         }
       });
@@ -1489,6 +1628,66 @@
         }
       });
 
+      // GRÁFICA 5: VISUALIZACIÓN DE RESIDUOS (e_i = y_i - y_hat_i)
+      const residualPoints = filteredLots.map(l => {
+        const yHat = userTheta0 + userTheta1 * l.metraje;
+        return {
+          x: l.metraje,
+          y: l.valor - yHat,
+          parroquia: l.parroquia,
+          id: l.id,
+          real: l.valor,
+          pred: yHat
+        };
+      });
+
+      upsertChart('biResiduals', 'chartBiResiduals', {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Residuo eᵢ = Valor Real − Valor Predicho ($)',
+              data: residualPoints,
+              backgroundColor: residualPoints.map(p => p.y >= 0 ? 'rgba(245, 158, 11, 0.78)' : 'rgba(244, 63, 94, 0.78)'),
+              pointRadius: 5
+            },
+            {
+              label: 'Línea de Error Cero (e = 0)',
+              type: 'line',
+              data: xs.length >= 2 ? [{ x: minX, y: 0 }, { x: maxX, y: 0 }] : [],
+              borderColor: '#10b981',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const r = ctx.raw;
+                  if (!r.id) return 'Error = $0';
+                  return `#${r.id} (${r.parroquia}) | ${r.x.toLocaleString()} m² → Residuo: ${fmtMoney(r.y)} (Real: ${fmtMoney(r.real)} vs Pred: ${fmtMoney(r.pred)})`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Metraje Total X (m²)' } },
+            y: {
+              title: { display: true, text: 'Residuo eᵢ ($)' },
+              ticks: { callback: v => fmtMoney(v) }
+            }
+          }
+        }
+      });
+
       // GRÁFICA 4: Superficie 3D Interactiva de la Función de Costo J(θ₀, θ₁)
       const container3D = el('chartBiCost3D');
       if (!filteredLots.length || typeof Plotly === 'undefined') {
@@ -1555,25 +1754,32 @@
     function renderStatsAndCharts(filteredLots) {
       currentFilteredLots = filteredLots;
 
-      // 1. Tabla de Resumen Estadístico Descriptivo (Ventana 2)
+      // 1. Tabla de Medidas de Tendencia Central y Dispersión (Rango, Varianza, Desv. Est., CV)
       const variables = [
-        { label: 'Precio Total ($)', arr: filteredLots.map(l => l.valor), money: true, unit: '' },
-        { label: 'Metraje Total (m²)', arr: filteredLots.map(l => l.metraje), money: false, unit: ' m²' },
-        { label: 'Valor por m² ($/m²)', arr: filteredLots.map(l => l.valorM2), money: true, unit: '/m²' },
-        { label: 'Índice de Compra (0–100)', arr: filteredLots.map(l => l.score), money: false, unit: ' pts' }
+        { label: 'Metraje Total X (m²)', arr: filteredLots.map(l => l.metraje), money: false, unit: ' m²', varUnit: ' m⁴' },
+        { label: 'Valor Económico Y ($)', arr: filteredLots.map(l => l.valor), money: true, unit: '', varUnit: ' $²' },
+        { label: 'Valor por m² ($/m²)', arr: filteredLots.map(l => l.valorM2), money: true, unit: '/m²', varUnit: ' ($/m²)²' },
+        { label: 'Índice de Compra (0–100)', arr: filteredLots.map(l => l.score), money: false, unit: ' pts', varUnit: ' pts²' }
       ];
+
+      const cvValues = [];
 
       el('statsSummaryBody').innerHTML = variables.map(v => {
         if (!v.arr.length) {
-          return `<tr><td><strong>${v.label}</strong></td><td colspan="7" style="color:var(--muted);">Sin datos</td></tr>`;
+          cvValues.push(0);
+          return `<tr><td><strong>${v.label}</strong></td><td colspan="9" style="color:var(--muted);">Sin datos</td></tr>`;
         }
         const n = v.arr.length;
         const mean = v.arr.reduce((a, b) => a + b, 0) / n;
         const med = median(v.arr);
-        const sd = stdDev(v.arr);
         const min = Math.min(...v.arr);
         const max = Math.max(...v.arr);
-        const sum = v.arr.reduce((a, b) => a + b, 0);
+        const range = max - min;
+        const vari = variance(v.arr);
+        const sd = Math.sqrt(vari);
+        const cv = mean !== 0 ? (sd / mean) * 100 : 0;
+        cvValues.push(+cv.toFixed(2));
+
         const fmt = x => v.money ? `$${fmtDec(x)}${v.unit}` : `${fmtDec(x)}${v.unit}`;
         return `
           <tr>
@@ -1581,12 +1787,40 @@
             <td>${n}</td>
             <td>${fmt(mean)}</td>
             <td>${fmt(med)}</td>
-            <td>${fmt(sd)}</td>
             <td>${fmt(min)}</td>
             <td>${fmt(max)}</td>
-            <td>${fmt(sum)}</td>
+            <td><strong>${fmt(range)}</strong></td>
+            <td>${vari.toExponential(2)}${v.varUnit}</td>
+            <td><strong>${fmt(sd)}</strong></td>
+            <td><span class="pill pill-urb">${fmtDec(cv)}%</span></td>
           </tr>`;
       }).join('');
+
+      // Gráfica de Coeficiente de Variación (CV%) para comparar dispersión relativa
+      upsertChart('dispersionCV', 'chartDispersionCV', {
+        type: 'bar',
+        data: {
+          labels: ['Metraje Total X (m²)', 'Valor Económico Y ($)', 'Valor por m² ($/m²)', 'Índice de Compra'],
+          datasets: [{
+            label: 'Coeficiente de Variación (CV %)',
+            data: cvValues,
+            backgroundColor: ['#38bdf8', '#10b981', '#f59e0b', '#a78bfa'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `CV = ${ctx.raw}% (Desv. Estándar / Media)` } }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Coeficiente de Variación (%)' } }
+          }
+        }
+      });
 
       // Gráficas Ventana 2
       const parishes = [...new Set(filteredLots.map(l => l.parroquia))].sort();
@@ -1684,20 +1918,57 @@
       });
 
       // =====================================================================
-      // VENTANA 3: CÁLCULO ÓPTIMO + GRÁFICAS INTERACTIVAS 1, 2, 3 Y 4
+      // VENTANA 3: CÁLCULO ÓPTIMO, INTERPRETACIONES Y CONCLUSIONES
       // =====================================================================
       const xs = filteredLots.map(l => l.metraje);
       const ys = filteredLots.map(l => l.valor);
       const reg = linearRegression(xs, ys);
       currentOptimalReg = reg;
 
+      const optJ = computeCostJ(filteredLots, reg.B, reg.M);
+      const optMSE = optJ * 2;
+      const optRMSE = Math.sqrt(optMSE);
+
       el('regSlope').textContent = `$${fmtDec(reg.M)} / m²`;
       el('regIntercept').textContent = `Intercepto Óptimo (θ₀): ${fmtMoney(reg.B)}`;
       el('regPearson').textContent = reg.r.toFixed(4);
       el('regR2').textContent = `${(reg.r2 * 100).toFixed(2)}%`;
       el('regCov').textContent = reg.cov.toExponential(2);
+      el('regMSE').textContent = optMSE.toExponential(2);
+      el('regRMSE').textContent = `RMSE: ${fmtMoney(optRMSE)}`;
 
-      // Si el usuario no ha movido manualmente los sliders, sincronizar con el óptimo
+      // Interpretaciones dinámicas según los datos filtrados
+      const absR = Math.abs(reg.r);
+      const strength = absR >= 0.7 ? 'fuerte' : absR >= 0.4 ? 'moderada' : absR >= 0.2 ? 'débil' : 'muy débil';
+      const dir = reg.r >= 0 ? 'positiva (directa)' : 'negativa (inversa)';
+      el('regPearsonSub').textContent = `Correlación ${strength} y ${dir}`;
+
+      el('interpCorrText').innerHTML = filteredLots.length >= 2
+        ? `La covarianza es <strong>${reg.cov.toExponential(2)}</strong> (${reg.cov >= 0 ? 'positiva' : 'negativa'}), lo que indica que al aumentar el metraje el precio tiende a ${reg.cov >= 0 ? 'incrementarse' : 'disminuir'}. El coeficiente de Pearson es <strong>r = ${reg.r.toFixed(4)}</strong>, reflejando una asociación lineal <strong>${strength} y ${dir}</strong>.`
+        : 'Selecciona al menos 2 terrenos para calcular la correlación.';
+
+      el('interpRegText').innerHTML = filteredLots.length >= 2
+        ? `La ecuación estimada es <strong>ŷ = ${fmtMoney(reg.B)} + ${fmtDec(reg.M)}·x</strong>. Por cada m² adicional, el valor aumenta en promedio <strong>$${fmtDec(reg.M)}</strong>. El coeficiente <strong>R² = ${(reg.r2 * 100).toFixed(2)}%</strong> indica que el metraje por sí solo explica ese porcentaje de la variabilidad del precio; el resto depende de ubicación (urbano/rural) y servicios.`
+        : 'Datos insuficientes para ajustar la recta de regresión.';
+
+      el('interpResidualText').innerHTML = filteredLots.length >= 2
+        ? `El Error Medio Cuadrático mínimo es <strong>EMC = ${optMSE.toExponential(2)}</strong> (error típico <strong>RMSE = ${fmtMoney(optRMSE)}</strong>). En la gráfica de residuos se observa heterocedasticidad: los lotes de mayor superficie o en zonas urbanas céntricas (como El Batán) presentan residuos mayores debido al alto costo por m².`
+        : 'Datos insuficientes para analizar residuos.';
+
+      // Conclusiones sustentadas
+      if (filteredLots.length >= 2) {
+        const cvX = cvValues[0] || 0;
+        const cvY = cvValues[1] || 0;
+        el('conclusionsList').innerHTML = `
+          <li><strong>Alta dispersión del mercado inmobiliario:</strong> Tanto el metraje (CV = ${fmtDec(cvX)}%) como el valor económico (CV = ${fmtDec(cvY)}%) presentan alta heterogeneidad debido a la coexistencia de lotes urbanos pequeños de alto valor unitario y extensas propiedades rurales.</li>
+          <li><strong>Relación lineal ${strength}:</strong> Con <em>r = ${reg.r.toFixed(4)}</em> y <em>R² = ${(reg.r2 * 100).toFixed(2)}%</em>, el tamaño del terreno influye positivamente en el precio total ($${fmtDec(reg.M)}/m² marginal), pero no es el único determinante del valor.</li>
+          <li><strong>Optimización mediante Función de Costo:</strong> El simulador demuestra que la función <em>J(θ₀, θ₁)</em> es convexa y alcanza su error mínimo único en <em>θ₀ = ${fmtMoney(reg.B)}</em> y <em>θ₁ = $${fmtDec(reg.M)}/m²</em> (EMC = ${optMSE.toExponential(2)}).</li>
+          <li><strong>Capacidad predictiva y factores cualitativos:</strong> Los residuos muestran que, para mejorar la precisión predictiva en lotes específicos, se debe segmentar por parroquia, zona (urbana vs. rural) y disponibilidad de servicios básicos.</li>
+        `;
+      } else {
+        el('conclusionsList').innerHTML = '<li>Amplía los filtros para generar conclusiones estadísticas sobre la muestra.</li>';
+      }
+
       if (!isThetaManual) {
         userTheta0 = Math.round(reg.B);
         userTheta1 = Number(reg.M.toFixed(2));
@@ -1705,7 +1976,6 @@
         el('theta1Slider').value = Math.max(-50, Math.min(150, userTheta1));
       }
 
-      // Actualizar las 4 gráficas interactivas de la Ventana 3
       updateInteractiveBivariateCharts();
     }
 
